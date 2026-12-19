@@ -389,6 +389,24 @@ CREATE TABLE IF NOT EXISTS financial_adjustments (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS authorized_devices (
+  id BIGSERIAL PRIMARY KEY,
+  administrator_id INTEGER NOT NULL REFERENCES administrators(id) ON DELETE CASCADE,
+  device_token_hash TEXT NOT NULL UNIQUE,
+  device_name TEXT NOT NULL DEFAULT 'Unknown device',
+  user_agent TEXT NOT NULL DEFAULT '',
+  first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_ip INET,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','revoked')),
+  approved_at TIMESTAMPTZ,
+  approved_by INTEGER REFERENCES administrators(id) ON DELETE SET NULL,
+  revoked_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_authorized_devices_admin_status ON authorized_devices(administrator_id, status);
+ALTER TABLE authorized_devices ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE authorized_devices FROM PUBLIC, anon, authenticated;
+
 CREATE TABLE IF NOT EXISTS audit_logs (
   id SERIAL PRIMARY KEY,
   administrator_id INTEGER REFERENCES administrators(id) ON DELETE SET NULL,
