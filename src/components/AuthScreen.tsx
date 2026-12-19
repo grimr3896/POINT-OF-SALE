@@ -23,7 +23,19 @@ export default function AuthScreen({ businessName, onAuthenticated }: AuthScreen
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  function getDeviceToken(): string {\n    const key = 'galaxy_pos_device_token';\n    let token = localStorage.getItem(key);\n    if (!token) {\n      const bytes = new Uint8Array(32);\n      crypto.getRandomValues(bytes);\n      token = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');\n      localStorage.setItem(key, token);\n    }\n    return token;\n  }\n\n  async function handleSubmit(e: React.FormEvent) {
+  function getDeviceToken(): string {
+    const key = 'galaxy_pos_device_token';
+    let token = localStorage.getItem(key);
+    if (!token) {
+      const bytes = new Uint8Array(32);
+      crypto.getRandomValues(bytes);
+      token = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem(key, token);
+    }
+    return token;
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
     setLoading(true);
