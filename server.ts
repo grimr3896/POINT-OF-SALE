@@ -278,6 +278,83 @@ export async function createServerApp() {
     }
   });
 
+  // Supabase Auth login for administrator accounts created in Authentication > Users.
+  // Cashier accounts continue using the existing internal account flow.
+  app.post('/api/auth/supabase-login', loginRateLimiter(12), async (req, res) => {
+    try {
+      const email = String(req.body?.email || '').trim().toLowerCase();
+      const password = String(req.body?.password || '');
+      const deviceToken = String(req.body?.device_token || '');
+      const deviceName = String(req.body?.device_name || 'Unknown device');
+      const supabaseUrl = String(process.env.SUPABASE_URL || '').replace(/\/$/, '');
+      const supabaseKey = String(process.env.SUPABASE_ANON_KEY || '');
+      if (!email || !email.includes('@') || !password) {
+        res.status(400).json({ error: 'Enter your Supabase Auth email and password.' }); return;
+      }
+      if (!supabaseUrl || !supabaseKey) {
+        res.status(503).json({ error: 'Supabase Authentication is not configured on the server.' }); return;
+      }
+      if (!/^[a-f0-9]{64,128}$/i.test(deviceToken)) {
+        res.status(400).json({ error: 'This device cannot be identified. Refresh the page and try again.' }); return;
+      }
+      const authResponse = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: supabaseKey },
+        body: JSON.stringify({ email, password }),
+      });
+      const authPayload = await authResponse.json() as {
+        access_token?: string;
+        user?: { id?: string; email?: string; user_metadata?: Record<string, unknown> };
+        msg?: string;
+        message?: string;
+      };
+      if (!authResponse.ok || !authPayload.access_token || !authPayload.user?.id) {
+        res.status(401).json({ error: 'Invalid email or password.' }); return;
+      }
+
+      const profile = await getStore().withTransaction(async (tx) => {
+        const found = await tx.getAdministratorByUsername(email);
+        if (!found || !found.active) throw new Error('AUTH_PROFILE_MISSING');
+        const deviceStatus = await registerOrCheckDevice({
+          administratorId: found.id,
+          tokenHash: hashToken(deviceToken, getSessionSecret()),
+          deviceName,
+          userAgent: String(req.headers['user-agent'] || ''),
+          ip: clientIp(req),
+        });
+        if (deviceStatus !== 'approved') throw new Error(deviceStatus === 'revoked' ? 'DEVICE_REVOKED' : 'DEVICE_PENDING');
+        const rawToken = generateOpaqueToken();
+        const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
+        await tx.updateAdministratorLogin(found.id);
+        await tx.createSession({
+          administrator_id: found.id,
+          token_hash: hashToken(rawToken, getSessionSecret()),
+          expires_at: expiresAt,
+        });
+        await tx.insertAuditLog({
+          administrator_id: found.id, actor_name: found.full_name, division_id: null,
+          action: 'ADMIN_LOGIN', entity_type: 'administrator', entity_id: found.id,
+          details: { email, auth_provider: 'supabase' }, ip_address: clientIp(req),
+        });
+        return { admin: found, rawToken };
+      });
+      setSessionCookie(req, res, profile.rawToken, SESSION_TTL_MS);
+      res.json({ admin: safeAdminPayload(profile.admin), token: profile.rawToken });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'DEVICE_PENDING') {
+        res.status(403).json({ error: 'This device is awaiting administrator approval. Ask an administrator to review Device Access.' }); return;
+      }
+      if (err instanceof Error && err.message === 'DEVICE_REVOKED') {
+        res.status(403).json({ error: 'Access from this device has been revoked. Contact an administrator.' }); return;
+      }
+      if (err instanceof Error && err.message === 'AUTH_PROFILE_MISSING') {
+        res.status(403).json({ error: 'This Supabase Auth user has no administrator profile. Confirm the Auth-to-POS account sync is installed.' }); return;
+      }
+      console.error('Supabase Auth login error:', err);
+      res.status(500).json({ error: 'Supabase sign in failed.' });
+    }
+  });
+
   app.post('/api/auth/logout', async (req, res) => {
     try {
       const rawToken = extractRawSessionToken(req);
