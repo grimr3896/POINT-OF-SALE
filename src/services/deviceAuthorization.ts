@@ -44,7 +44,7 @@ export async function registerOrCheckDevice(input: {
   const bootstrap = Number(approvedCount.rows[0].count) === 0;
   await p.query(
     `INSERT INTO public.authorized_devices
-      (administrator_id, device_token_hash, device_name, user_agent, last_ip, status)
+      (administrator_id, device_token_hash, device_name, user_agent, last_ip, status, approved_at)
      VALUES ($1,$2,$3,$4,NULLIF($5,'')::inet,$6,CASE WHEN $6='approved' THEN NOW() ELSE NULL END)`,
     [input.administratorId, input.tokenHash, input.deviceName.slice(0,120), input.userAgent.slice(0,500), input.ip, bootstrap ? 'approved' : 'pending'],
   );
