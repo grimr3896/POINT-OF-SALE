@@ -1,0 +1,6 @@
+{
+  "name": "GALAXY INN POS",
+  "description": "Production Point-of-Sale, dual-division accounting, inventory, waiter accountability, and cash reconciliation system for Galaxy Inn.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
