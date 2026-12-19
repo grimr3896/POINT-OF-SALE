@@ -167,70 +167,8 @@ export async function createServerApp() {
     }
   });
 
-  app.post('/api/auth/setup', loginRateLimiter(10), async (req, res) => {
-    try {
-      const username = String(req.body?.username || '').trim();
-      const fullName = String(req.body?.full_name || '').trim();
-      const email = String(req.body?.email || '').trim();
-      const password = String(req.body?.password || '');
-
-      if (username.length < 3) {
-        res.status(400).json({ error: 'Username must be at least 3 characters.' });
-        return;
-      }
-      if (!fullName) {
-        res.status(400).json({ error: 'Administrator full name is required.' });
-        return;
-      }
-      if (password.length < 8) {
-        res.status(400).json({ error: 'Password must be at least 8 characters.' });
-        return;
-      }
-
-      const passwordHash = await hashPassword(password);
-      const rawToken = generateOpaqueToken();
-      const tokenHash = hashToken(rawToken, getSessionSecret());
-      const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
-
-      const admin = await getStore().withTransaction(async (tx) => {
-        const count = await tx.countAdministrators();
-        if (count > 0) {
-          throw new Error('ALREADY_CONFIGURED');
-        }
-        const created = await tx.createAdministrator({
-          username,
-          full_name: fullName,
-          email,
-          password_hash: passwordHash,
-        });
-        await tx.createSession({
-          administrator_id: created.id,
-          token_hash: tokenHash,
-          expires_at: expiresAt,
-        });
-        await tx.insertAuditLog({
-          administrator_id: created.id,
-          actor_name: created.full_name,
-          division_id: null,
-          action: 'ADMIN_INITIAL_SETUP',
-          entity_type: 'administrator',
-          entity_id: created.id,
-          details: { username: created.username },
-          ip_address: clientIp(req),
-        });
-        return created;
-      });
-
-      setSessionCookie(req, res, rawToken, SESSION_TTL_MS);
-      res.status(201).json({ admin: safeAdminPayload(admin), token: rawToken });
-    } catch (err) {
-      if (err instanceof Error && err.message === 'ALREADY_CONFIGURED') {
-        res.status(409).json({ error: 'Administrator account is already configured. Please sign in.' });
-        return;
-      }
-      res.status(400).json({ error: err instanceof Error ? err.message : 'Setup failed.' });
-    }
-  });
+  // Initial administrator creation is intentionally performed directly in the database.
+  // Public first-run account creation is disabled.
 
   app.post('/api/auth/login', loginRateLimiter(12), async (req, res) => {
     try {
