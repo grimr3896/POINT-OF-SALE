@@ -218,9 +218,6 @@ export async function createServerApp() {
         if (portal === 'cashier' && found.role !== 'cashier') {
           throw new Error('PORTAL_CASHIER_ONLY');
         }
-        if (portal === 'admin' && found.role !== 'admin') {
-          throw new Error('PORTAL_ADMIN_ONLY');
-        }
         const deviceStatus = await registerOrCheckDevice({
           administratorId: found.id,
           tokenHash: hashToken(deviceToken, getSessionSecret()),
@@ -272,12 +269,6 @@ export async function createServerApp() {
       if (err instanceof Error && err.message === 'PORTAL_CASHIER_ONLY') {
         res.status(403).json({
           error: 'This page is for Cashier sign-in only. Administrators must use Admin Sign In.',
-        });
-        return;
-      }
-      if (err instanceof Error && err.message === 'PORTAL_ADMIN_ONLY') {
-        res.status(403).json({
-          error: 'Cashier accounts must sign in on the Cashier Sign-In page (/cashier).',
         });
         return;
       }
