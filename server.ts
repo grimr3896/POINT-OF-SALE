@@ -280,6 +280,16 @@ export async function createServerApp() {
         if (portal === 'admin' && found.role !== 'admin') {
           throw new Error('PORTAL_ADMIN_ONLY');
         }
+        const deviceStatus = await registerOrCheckDevice({
+          administratorId: found.id,
+          tokenHash: hashToken(deviceToken, getSessionSecret()),
+          deviceName,
+          userAgent: String(req.headers['user-agent'] || ''),
+          ip: clientIp(req),
+        });
+        if (deviceStatus !== 'approved') {
+          throw new Error(deviceStatus === 'revoked' ? 'DEVICE_REVOKED' : 'DEVICE_PENDING');
+        }
         await tx.updateAdministratorLogin(found.id);
         await tx.createSession({
           administrator_id: found.id,
