@@ -1,6 +1,4 @@
 import { getStore } from '../db/index.ts';
-import type { Administrator } from '../types/pos.ts';
-import { hashPassword } from '../utils/security.ts';
 import {
   closeAndReconcileCashSessionService,
   createExpenseService,
@@ -11,18 +9,6 @@ import { createProductService } from './inventoryService.ts';
 import { createSaleService } from './posService.ts';
 import { createPurchaseService } from './purchasingService.ts';
 import { issueWaiterOrderService, payWaiterItemsService } from './waiterService.ts';
-
-const SYSTEM_SEEDER_ADMIN: Administrator = {
-  id: 0,
-  username: 'system',
-  full_name: 'System Seed',
-  email: '',
-  role: 'admin',
-  password_hash: '',
-  active: true,
-  created_at: new Date().toISOString(),
-  last_login_at: null,
-};
 
 export interface SeedResult {
   seeded: boolean;
@@ -39,62 +25,6 @@ const PRODUCT_IMAGES = {
 };
 
 /**
- * Ensures the temporary Admin account (tony@gmail.com / 000000) and default Cashier
- * accounts exist on startup when no admin is present yet.
- */
-export async function ensureDefaultAccountsService(): Promise<Administrator | null> {
-  const store = getStore();
-  const existingAdminCount = await store.read((tx) => tx.countAdministrators());
-  if (existingAdminCount > 0) {
-    return store.read((tx) => tx.getAdministratorByUsername('tony@gmail.com'));
-  }
-
-  const tempAdminPassword = process.env.TEMP_ADMIN_PASSWORD || '000000';
-  const defaultCashierPassword = process.env.DEFAULT_CASHIER_PASSWORD || 'cashier123';
-  const [adminHash, cashierHash] = await Promise.all([
-    hashPassword(tempAdminPassword),
-    hashPassword(defaultCashierPassword),
-  ]);
-
-  return store.withTransaction(async (tx) => {
-    const count = await tx.countAdministrators();
-    if (count > 0) {
-      return tx.getAdministratorByUsername('tony@gmail.com');
-    }
-
-    const admin = await tx.createAdministrator({
-      username: 'tony',
-      full_name: 'Tony (Admin)',
-      email: 'tony@gmail.com',
-      role: 'admin',
-      password_hash: adminHash,
-    });
-
-    const existingUsers = await tx.listUsers();
-    if (!existingUsers.some((u) => u.email.toLowerCase() === 'mary@galaxyinn.com')) {
-      await tx.createAdministrator({
-        username: 'mary',
-        full_name: 'Mary Wambui',
-        email: 'mary@galaxyinn.com',
-        role: 'cashier',
-        password_hash: cashierHash,
-      });
-    }
-    if (!existingUsers.some((u) => u.email.toLowerCase() === 'kevin@galaxyinn.com')) {
-      await tx.createAdministrator({
-        username: 'kevin',
-        full_name: 'Kevin Otieno',
-        email: 'kevin@galaxyinn.com',
-        role: 'cashier',
-        password_hash: cashierHash,
-      });
-    }
-
-    return admin;
-  });
-}
-
-/**
  * Populates realistic Galaxy Inn POS beverage data, product images, waiters,
  * sales, purchases, expenses, and pending waiter drink tabs.
  * Safe and idempotent: skips if products or sales already exist.
@@ -103,8 +33,6 @@ export async function seedSampleDataService(
   actorAdmin?: Administrator,
   ip = '127.0.0.1',
 ): Promise<SeedResult> {
-  const defaultAdmin = await ensureDefaultAccountsService();
-
   const store = getStore();
   const alreadyHasData = await store.read(async (tx) => {
     const [products, sales, purchases] = await Promise.all([
@@ -122,15 +50,16 @@ export async function seedSampleDataService(
     };
   }
 
-  const existingAdmin =
-    actorAdmin && actorAdmin.id > 0
-      ? actorAdmin
-      : defaultAdmin && defaultAdmin.id > 0
-        ? defaultAdmin
-        : null;
-  const actor: Administrator = existingAdmin ?? {
-    ...SYSTEM_SEEDER_ADMIN,
+  const actor = actorAdmin ?? {
     id: null as unknown as number,
+    username: 'system',
+    full_name: 'System Seed',
+    email: '',
+    role: 'admin' as const,
+    password_hash: '',
+    active: true,
+    created_at: new Date().toISOString(),
+    last_login_at: null,
   };
 
   // 1. Two Business Owners (Admin 1 & Admin 2), Exact 4 Beverage Categories, Suppliers, Waiters
@@ -595,6 +524,6 @@ export async function seedSampleDataService(
   return {
     seeded: true,
     message:
-      'Galaxy Inn POS sample data loaded (Admin: tony@gmail.com, Cashiers: mary@galaxyinn.com / kevin@galaxyinn.com).',
+      'Galaxy Inn POS sample data loaded.',
   };
 }
