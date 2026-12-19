@@ -8,7 +8,11 @@ const FALLBACK_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
 
 export function getSessionSecret(): string {
   const configured = (process.env.SESSION_SECRET || '').trim();
-  return configured || FALLBACK_SESSION_SECRET;
+  if (configured) return configured;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('SESSION_SECRET must be configured in production to keep administrator sessions valid across serverless instances.');
+  }
+  return FALLBACK_SESSION_SECRET;
 }
 
 export const SESSION_COOKIE_NAME = 'galaxy_pos_session';
