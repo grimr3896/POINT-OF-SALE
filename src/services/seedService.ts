@@ -1,3 +1,4 @@
+import type { Administrator } from '../types/pos.ts';
 import { getStore } from '../db/index.ts';
 import {
   closeAndReconcileCashSessionService,
