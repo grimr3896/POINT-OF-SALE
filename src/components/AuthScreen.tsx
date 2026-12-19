@@ -40,10 +40,19 @@ export default function AuthScreen({ businessName, onAuthenticated }: AuthScreen
     setError('');
     setLoading(true);
     try {
-      const res = await apiFetch<{ admin: AuthAdmin; token: string }>('/api/auth/login', {
-        method: 'POST',
-        body: JSON.stringify({ username, password, device_token: getDeviceToken(), device_name: `${navigator.platform || 'Unknown platform'} · ${/Edg/i.test(navigator.userAgent) ? 'Edge' : /Chrome/i.test(navigator.userAgent) ? 'Chrome' : /Firefox/i.test(navigator.userAgent) ? 'Firefox' : /Safari/i.test(navigator.userAgent) ? 'Safari' : 'Browser'}` }),
-      });
+      const isEmailLogin = username.includes('@');
+      const res = await apiFetch<{ admin: AuthAdmin; token: string }>(
+        isEmailLogin ? '/api/auth/supabase-login' : '/api/auth/login',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            ...(isEmailLogin ? { email: username.trim().toLowerCase() } : { username }),
+            password,
+            device_token: getDeviceToken(),
+            device_name: `${navigator.platform || 'Unknown platform'} · ${/Edg/i.test(navigator.userAgent) ? 'Edge' : /Chrome/i.test(navigator.userAgent) ? 'Chrome' : /Firefox/i.test(navigator.userAgent) ? 'Firefox' : /Safari/i.test(navigator.userAgent) ? 'Safari' : 'Browser'}`,
+          }),
+        },
+      );
       setAuthToken(res.token);
       onAuthenticated(res.admin);
     } catch (err) {
@@ -89,7 +98,7 @@ export default function AuthScreen({ businessName, onAuthenticated }: AuthScreen
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">
-              Email or Username
+              Email
             </label>
             <input
               type="text"
@@ -97,7 +106,7 @@ export default function AuthScreen({ businessName, onAuthenticated }: AuthScreen
               autoComplete="username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="name@galaxyinn.com"
+              placeholder="name@example.com or cashier username"
               className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600"
             />
           </div>
