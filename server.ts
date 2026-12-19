@@ -198,6 +198,9 @@ export async function createServerApp() {
         if (!found || !found.active) {
           throw new Error('INVALID_CREDENTIALS');
         }
+        if (found.role === 'admin') {
+          throw new Error('ADMIN_USE_SUPABASE_AUTH');
+        }
         const valid = await verifyPassword(password, found.password_hash);
         if (!valid) {
           await tx.insertAuditLog({
@@ -250,6 +253,10 @@ export async function createServerApp() {
       setSessionCookie(req, res, rawToken, SESSION_TTL_MS);
       res.json({ admin: safeAdminPayload(admin), token: rawToken });
     } catch (err) {
+      if (err instanceof Error && err.message === 'ADMIN_USE_SUPABASE_AUTH') {
+        res.status(403).json({ error: 'Administrator accounts must sign in through Supabase Authentication using their email address.' });
+        return;
+      }
       if (err instanceof Error && err.message === 'INVALID_CREDENTIALS') {
         res.status(401).json({ error: 'Invalid email/username or password.' });
         return;
@@ -314,7 +321,7 @@ export async function createServerApp() {
 
       const profile = await getStore().withTransaction(async (tx) => {
         const found = await tx.getAdministratorByUsername(email);
-        if (!found || !found.active) throw new Error('AUTH_PROFILE_MISSING');
+        if (!found || !found.active || found.role !== 'admin') throw new Error('AUTH_PROFILE_MISSING');
         const deviceStatus = await registerOrCheckDevice({
           administratorId: found.id,
           tokenHash: hashToken(deviceToken, getSessionSecret()),
