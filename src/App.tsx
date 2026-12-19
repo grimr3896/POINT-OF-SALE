@@ -18,7 +18,7 @@ import {
 import AuthScreen, { type AuthAdmin } from './components/AuthScreen.tsx';
 import AuditLogsView from './components/AuditLogsView.tsx';
 import CashView from './components/CashView.tsx';
-import DashboardView from './components/DashboardView.tsx';
+import DashboardView from './components/DashboardView.tsx';\nimport DevicesView from './components/DevicesView.tsx';
 import ExpensesView from './components/ExpensesView.tsx';
 import InventoryView from './components/InventoryView.tsx';
 import PosView from './components/PosView.tsx';
@@ -46,7 +46,7 @@ const ADMIN_NAV_ITEMS = [
   { id: 'expenses', label: 'Expenses', icon: Receipt },
   { id: 'cash', label: 'Cash Drawer', icon: Coins },
   { id: 'reports', label: 'Reports', icon: BarChart3 },
-  { id: 'audit', label: 'Audit Logs', icon: ClipboardList },
+  { id: 'audit', label: 'Audit Logs', icon: ClipboardList },\n  { id: 'devices', label: 'Device Access', icon: MonitorSmartphone },
   { id: 'settings', label: 'Settings', icon: Settings },
 ] as const;
 
@@ -275,7 +275,7 @@ export default function App() {
           {effectiveTab === 'reports' && isAdmin && (
             <ReportsView settings={status.settings} />
           )}
-          {effectiveTab === 'audit' && isAdmin && <AuditLogsView />}
+          {effectiveTab === 'audit' && isAdmin && <AuditLogsView />}\n          {effectiveTab === 'devices' && isAdmin && <DevicesView />}
           {effectiveTab === 'settings' && isAdmin && (
             <SettingsView
               settings={status.settings}
