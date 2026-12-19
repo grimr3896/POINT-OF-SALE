@@ -316,7 +316,15 @@ export async function createServerApp() {
         res.status(401).json({ error: 'Invalid email/username or password.' });
         return;
       }
-      if (err instanceof Error && err.message === 'DEVICE_PENDING') {\n        res.status(403).json({ error: 'This device is awaiting administrator approval. Ask an administrator to review the Devices section.' });\n        return;\n      }\n      if (err instanceof Error && err.message === 'DEVICE_REVOKED') {\n        res.status(403).json({ error: 'Access from this device has been revoked. Contact an administrator.' });\n        return;\n      }\n      if (err instanceof Error && err.message === 'PORTAL_CASHIER_ONLY') {
+      if (err instanceof Error && err.message === 'DEVICE_PENDING') {
+        res.status(403).json({ error: 'This device is awaiting administrator approval. Ask an administrator to review the Devices section.' });
+        return;
+      }
+      if (err instanceof Error && err.message === 'DEVICE_REVOKED') {
+        res.status(403).json({ error: 'Access from this device has been revoked. Contact an administrator.' });
+        return;
+      }
+      if (err instanceof Error && err.message === 'PORTAL_CASHIER_ONLY') {
         res.status(403).json({
           error: 'This page is for Cashier sign-in only. Administrators must use Admin Sign In.',
         });
