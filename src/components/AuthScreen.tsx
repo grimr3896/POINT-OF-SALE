@@ -74,16 +74,9 @@ export default function AuthScreen({ businessName, onAuthenticated }: AuthScreen
               <h1 className="text-xl font-bold tracking-tight text-slate-900">
                 {businessName || 'GALAXY INN'} POS
               </h1>
-              <p className="text-xs text-slate-500">
-                Sign In · Administrator & Cashier Portal
-              </p>
             </div>
           </div>
         </div>
-
-        <p className="text-xs text-slate-600 leading-relaxed">
-          Administrators sign in using accounts created in Supabase Authentication. Cashiers can continue using their existing username and password. Waiters do not have system accounts.
-        </p>
 
         {error && (
           <div
