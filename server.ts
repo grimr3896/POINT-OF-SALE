@@ -44,6 +44,7 @@ import {
   settleAllWaiterOrdersService,
 } from './src/services/waiterService.ts';
 import { seedSampleDataService } from './src/services/seedService.ts';
+import { listAuthorizedDevices, registerOrCheckDevice, setDeviceStatus } from './src/services/deviceAuthorization.ts';
 import type { DivisionScope, UserRole } from './src/types/pos.ts';
 import { toCsv, toNum } from './src/utils/money.ts';
 import {
@@ -238,6 +239,12 @@ export async function createServerApp() {
       ).trim();
       const password = String(req.body?.password || '');
       const portal = req.body?.portal === 'cashier' ? 'cashier' : req.body?.portal === 'admin' ? 'admin' : null;
+      const deviceToken = String(req.body?.device_token || '');
+      const deviceName = String(req.body?.device_name || 'Unknown device');
+      if (!/^[a-f0-9]{64,128}$/i.test(deviceToken)) {
+        res.status(400).json({ error: 'This device cannot be identified. Refresh the page and try again.' });
+        return;
+      }
 
       if (!username || !password) {
         res.status(400).json({ error: 'Email/username and password are required.' });
@@ -299,7 +306,7 @@ export async function createServerApp() {
         res.status(401).json({ error: 'Invalid email/username or password.' });
         return;
       }
-      if (err instanceof Error && err.message === 'PORTAL_CASHIER_ONLY') {
+      if (err instanceof Error && err.message === 'DEVICE_PENDING') {\n        res.status(403).json({ error: 'This device is awaiting administrator approval. Ask an administrator to review the Devices section.' });\n        return;\n      }\n      if (err instanceof Error && err.message === 'DEVICE_REVOKED') {\n        res.status(403).json({ error: 'Access from this device has been revoked. Contact an administrator.' });\n        return;\n      }\n      if (err instanceof Error && err.message === 'PORTAL_CASHIER_ONLY') {
         res.status(403).json({
           error: 'This page is for Cashier sign-in only. Administrators must use Admin Sign In.',
         });
@@ -364,6 +371,42 @@ export async function createServerApp() {
     } catch (err) {
       res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to update password.' });
     }
+  });
+
+  // --- AUTHORIZED DEVICES ---
+  app.get('/api/admin/devices', requireAdminAuth, requireAdminOnly, async (_req, res) => {
+    try { res.json({ devices: await listAuthorizedDevices() }); }
+    catch (err) { res.status(500).json({ error: 'Could not load authorized devices.' }); }
+  });
+
+  app.post('/api/admin/devices/:id/approve', requireAdminAuth, requireAdminOnly, async (req: AuthenticatedRequest, res) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id < 1) { res.status(400).json({ error: 'Invalid device.' }); return; }
+      const changed = await setDeviceStatus(id, 'approved', req.admin!.id);
+      if (!changed) { res.status(404).json({ error: 'Device not found or already revoked.' }); return; }
+      await getStore().withTransaction(tx => tx.insertAuditLog({
+        administrator_id: req.admin!.id, actor_name: req.admin!.full_name, division_id: null,
+        action: 'DEVICE_ACCESS_APPROVED', entity_type: 'authorized_device', entity_id: id,
+        details: {}, ip_address: clientIp(req),
+      }));
+      res.json({ ok: true });
+    } catch { res.status(500).json({ error: 'Could not approve device.' }); }
+  });
+
+  app.post('/api/admin/devices/:id/deny', requireAdminAuth, requireAdminOnly, async (req: AuthenticatedRequest, res) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id < 1) { res.status(400).json({ error: 'Invalid device.' }); return; }
+      const changed = await setDeviceStatus(id, 'revoked', req.admin!.id);
+      if (!changed) { res.status(404).json({ error: 'Device not found or already revoked.' }); return; }
+      await getStore().withTransaction(tx => tx.insertAuditLog({
+        administrator_id: req.admin!.id, actor_name: req.admin!.full_name, division_id: null,
+        action: 'DEVICE_ACCESS_DENIED', entity_type: 'authorized_device', entity_id: id,
+        details: {}, ip_address: clientIp(req),
+      }));
+      res.json({ ok: true });
+    } catch { res.status(500).json({ error: 'Could not deny device.' }); }
   });
 
   // --- CASHIER ACCOUNTS (Admin Managed) ---
