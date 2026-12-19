@@ -7,11 +7,18 @@ let storeInstance: DataStore | null = null;
 export function getStore(): DataStore {
   if (!storeInstance) {
     const databaseUrl = (process.env.DATABASE_URL || '').trim();
-    if (databaseUrl) {
-      storeInstance = new PostgresDataStore(databaseUrl);
-    } else {
-      storeInstance = new MemoryDataStore();
+
+    // Production must never silently fall back to in-memory storage.
+    // That would make POS transactions disappear on process restart.
+    if (!databaseUrl && process.env.NODE_ENV === 'production') {
+      throw new Error(
+        'DATABASE_URL is required in production. Configure it in the deployment environment before starting GALAXY INN POS.',
+      );
     }
+
+    storeInstance = databaseUrl
+      ? new PostgresDataStore(databaseUrl)
+      : new MemoryDataStore();
   }
   return storeInstance;
 }
