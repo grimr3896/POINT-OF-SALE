@@ -1933,7 +1933,11 @@ export class PostgresDataStore implements DataStore {
 
   constructor(databaseUrl: string) {
     const sslMode = (process.env.DATABASE_SSL || '').toLowerCase();
+    // Supabase PostgreSQL endpoints require TLS. Keep DATABASE_SSL as an
+    // explicit override for other PostgreSQL providers as well.
+    const isSupabase = /supabase\.(co|com)(?:[:/?]|$)/i.test(databaseUrl);
     const needsSsl =
+      isSupabase ||
       sslMode === 'require' ||
       sslMode === 'true' ||
       databaseUrl.includes('sslmode=require') ||
