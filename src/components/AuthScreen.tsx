@@ -82,8 +82,7 @@ export default function AuthScreen({ businessName, onAuthenticated }: AuthScreen
         </div>
 
         <p className="text-xs text-slate-600 leading-relaxed">
-          Sign in with your Administrator or Cashier email and password. Waiters do not have system
-          accounts.
+          Administrators sign in using accounts created in Supabase Authentication. Cashiers can continue using their existing username and password. Waiters do not have system accounts.
         </p>
 
         {error && (
@@ -98,7 +97,7 @@ export default function AuthScreen({ businessName, onAuthenticated }: AuthScreen
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">
-              Email
+              Email or Cashier Username
             </label>
             <input
               type="text"
