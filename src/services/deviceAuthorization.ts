@@ -40,13 +40,15 @@ export async function registerOrCheckDevice(input: {
     );
     return found.rows[0].status;
   }
+  const approvedCount = await p.query("SELECT COUNT(*)::int AS count FROM public.authorized_devices WHERE status='approved'");
+  const bootstrap = Number(approvedCount.rows[0].count) === 0;
   await p.query(
     `INSERT INTO public.authorized_devices
       (administrator_id, device_token_hash, device_name, user_agent, last_ip, status)
-     VALUES ($1,$2,$3,$4,NULLIF($5,'')::inet,'pending')`,
-    [input.administratorId, input.tokenHash, input.deviceName.slice(0,120), input.userAgent.slice(0,500), input.ip],
+     VALUES ($1,$2,$3,$4,NULLIF($5,'')::inet,$6,CASE WHEN $6='approved' THEN NOW() ELSE NULL END)`,
+    [input.administratorId, input.tokenHash, input.deviceName.slice(0,120), input.userAgent.slice(0,500), input.ip, bootstrap ? 'approved' : 'pending'],
   );
-  return 'pending';
+  return bootstrap ? 'approved' : 'pending';
 }
 
 export async function listAuthorizedDevices(): Promise<AuthorizedDevice[]> {
