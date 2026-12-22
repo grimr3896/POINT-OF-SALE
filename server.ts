@@ -410,13 +410,21 @@ export async function createServerApp() {
       if (!Number.isInteger(id) || id < 1) { res.status(400).json({ error: 'Invalid device.' }); return; }
       const changed = await setDeviceStatus(id, 'approved', req.admin!.id);
       if (!changed) { res.status(404).json({ error: 'Device not found or already revoked.' }); return; }
-      await getStore().withTransaction(tx => tx.insertAuditLog({
-        administrator_id: req.admin!.id, actor_name: req.admin!.full_name, division_id: null,
-        action: 'DEVICE_ACCESS_APPROVED', entity_type: 'authorized_device', entity_id: id,
-        details: {}, ip_address: clientIp(req),
-      }));
-      res.json({ ok: true });
-    } catch { res.status(500).json({ error: 'Could not approve device.' }); }
+      // Approval must not be reported as failed merely because audit logging is temporarily unavailable.
+      try {
+        await getStore().withTransaction(tx => tx.insertAuditLog({
+          administrator_id: req.admin!.id, actor_name: req.admin!.full_name, division_id: null,
+          action: 'DEVICE_ACCESS_APPROVED', entity_type: 'authorized_device', entity_id: id,
+          details: {}, ip_address: clientIp(req),
+        }));
+      } catch (auditError) {
+        console.error('Device approved, but audit logging failed:', auditError);
+      }
+      res.json({ ok: true, status: 'approved' });
+    } catch (error) {
+      console.error('Could not approve device:', error);
+      res.status(500).json({ error: 'Could not approve device. Please refresh and check its current status.' });
+    }
   });
 
   app.post('/api/admin/devices/:id/deny', requireAdminAuth, requireAdminOnly, async (req: AuthenticatedRequest, res) => {
