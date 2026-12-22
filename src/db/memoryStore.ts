@@ -405,6 +405,24 @@ class MemoryTx implements DbTransaction {
     return this.hydrateProduct(product);
   }
 
+  async deleteProduct(id: number): Promise<void> {
+    const product = this.s.products.find((p) => p.id === id);
+    if (!product) throw new Error('Product not found.');
+    const hasHistory =
+      this.s.saleItems.some((item) => item.product_id === id) ||
+      this.s.purchaseItems.some((item) => item.product_id === id) ||
+      this.s.refundItems.some((item) => item.product_id === id) ||
+      this.s.waiterOrderItems.some((item) => item.product_id === id) ||
+      this.s.inventoryMovements.some((movement) => movement.product_id === id);
+    if (hasHistory) {
+      throw new Error(
+        'This product has transaction or inventory history and cannot be permanently deleted. Its historical records must be preserved.',
+      );
+    }
+    this.s.products = this.s.products.filter((p) => p.id !== id);
+    this.s.productUnits = this.s.productUnits.filter((unit) => unit.product_id !== id);
+  }
+
   async updateProductStock(id: number, newStockQuantity: number): Promise<void> {
     if (newStockQuantity < 0) {
       throw new Error('Stock cannot become negative.');
