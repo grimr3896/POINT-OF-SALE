@@ -26,6 +26,7 @@ import {
 import {
   adjustProductStockService,
   createProductService,
+  deleteProductService,
   updateProductService,
 } from './src/services/inventoryService.ts';
 import {
@@ -779,6 +780,15 @@ export async function createServerApp() {
       res.json({ product });
     } catch (err) {
       res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to update product.' });
+    }
+  });
+
+  app.delete('/api/products/:id', requireAdminAuth, requireAdminOnly, async (req: AuthenticatedRequest, res) => {
+    try {
+      await deleteProductService(Number(req.params.id), req.admin!, clientIp(req));
+      res.json({ success: true });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to delete product.' });
     }
   });
 
