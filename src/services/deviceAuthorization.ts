@@ -42,13 +42,20 @@ export async function registerOrCheckDevice(input: {
   }
   const approvedCount = await p.query("SELECT COUNT(*)::int AS count FROM public.authorized_devices WHERE status='approved'");
   const bootstrap = Number(approvedCount.rows[0].count) === 0;
-  await p.query(
+  const initialStatus = bootstrap ? 'approved' : 'pending';
+  const inserted = await p.query(
     `INSERT INTO public.authorized_devices
       (administrator_id, device_token_hash, device_name, user_agent, last_ip, status, approved_at)
-     VALUES ($1,$2,$3,$4,NULLIF($5,'')::inet,$6,CASE WHEN $6='approved' THEN NOW() ELSE NULL END)`,
-    [input.administratorId, input.tokenHash, input.deviceName.slice(0,120), input.userAgent.slice(0,500), input.ip, bootstrap ? 'approved' : 'pending'],
+     VALUES ($1,$2,$3,$4,NULLIF($5,'')::inet,$6,CASE WHEN $6='approved' THEN NOW() ELSE NULL END)
+     ON CONFLICT (administrator_id, device_token_hash) DO UPDATE SET
+       last_seen_at=NOW(),
+       last_ip=EXCLUDED.last_ip,
+       device_name=EXCLUDED.device_name,
+       user_agent=EXCLUDED.user_agent
+     RETURNING status`,
+    [input.administratorId, input.tokenHash, input.deviceName.slice(0,120), input.userAgent.slice(0,500), input.ip, initialStatus],
   );
-  return bootstrap ? 'approved' : 'pending';
+  return inserted.rows[0].status as 'approved' | 'pending' | 'revoked';
 }
 
 export async function listAuthorizedDevices(): Promise<AuthorizedDevice[]> {
