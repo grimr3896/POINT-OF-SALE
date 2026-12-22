@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Edit2, GlassWater, Plus, SlidersHorizontal } from 'lucide-react';
+import { Edit2, GlassWater, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { apiFetch, formatDateTime, formatMoney } from '../lib/api.ts';
 import type {
   BusinessDivision,
@@ -167,16 +167,19 @@ export default function InventoryView({ settings }: InventoryViewProps) {
     }
   }
 
-  async function toggleProductActive(p: Product) {
+  async function deleteProduct(p: Product) {
     setError('');
+    setSuccess('');
+    const confirmed = window.confirm(
+      `Permanently delete "${p.name}" (SKU: ${p.sku})? This cannot be undone. Products linked to sales, purchases, refunds, waiter orders, or inventory history cannot be deleted.`,
+    );
+    if (!confirmed) return;
     try {
-      await apiFetch(`/api/products/${p.id}`, {
-        method: 'PUT',
-        body: JSON.stringify({ active: !p.active }),
-      });
+      await apiFetch(`/api/products/${p.id}`, { method: 'DELETE' });
+      setSuccess(`Deleted product "${p.name}".`);
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update product status.');
+      setError(err instanceof Error ? err.message : 'Failed to delete product.');
     }
   }
 
@@ -450,10 +453,11 @@ export default function InventoryView({ settings }: InventoryViewProps) {
                             </button>
                             <button
                               type="button"
-                              onClick={() => toggleProductActive(p)}
-                              className="text-xs font-medium text-amber-700 hover:underline cursor-pointer"
+                              onClick={() => deleteProduct(p)}
+                              className="inline-flex items-center gap-1 text-xs font-medium text-red-700 hover:underline cursor-pointer"
                             >
-                              {p.active ? 'Deactivate' : 'Activate'}
+                              <Trash2 className="w-3 h-3" />
+                              Delete
                             </button>
                           </td>
                         </tr>
