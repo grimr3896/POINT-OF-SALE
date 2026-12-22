@@ -19,7 +19,6 @@ interface AuthScreenProps {
 
 export default function AuthScreen({ businessName, onAuthenticated }: AuthScreenProps) {
   const [username, setUsername] = useState('');
-  const [loginRole, setLoginRole] = useState<'admin' | 'cashier'>('admin');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -41,21 +40,36 @@ export default function AuthScreen({ businessName, onAuthenticated }: AuthScreen
     setError('');
     setLoading(true);
     try {
-      const isAdminLogin = loginRole === 'admin';
-      const res = await apiFetch<{ admin: AuthAdmin; token: string }>(
-        isAdminLogin ? '/api/auth/supabase-login' : '/api/auth/login',
-        {
+      const payload = {
+        username: username.trim(),
+        email: username.trim().toLowerCase(),
+        password,
+        device_token: getDeviceToken(),
+        device_name: `${navigator.platform || 'Unknown platform'} · ${/Edg/i.test(navigator.userAgent) ? 'Edge' : /Chrome/i.test(navigator.userAgent) ? 'Chrome' : /Firefox/i.test(navigator.userAgent) ? 'Firefox' : /Safari/i.test(navigator.userAgent) ? 'Safari' : 'Browser'}`,
+      };
+      let res: { admin: AuthAdmin; token: string };
+      if (username.trim().includes('@')) {
+        try {
+          res = await apiFetch<{ admin: AuthAdmin; token: string }>('/api/auth/supabase-login', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          });
+        } catch (adminError) {
+          // An email may belong to a cashier account rather than a Supabase administrator.
+          if (!(adminError instanceof Error) || adminError.message !== 'Invalid email or password.') {
+            throw adminError;
+          }
+          res = await apiFetch<{ admin: AuthAdmin; token: string }>('/api/auth/login', {
+            method: 'POST',
+            body: JSON.stringify({ ...payload, portal: 'cashier' }),
+          });
+        }
+      } else {
+        res = await apiFetch<{ admin: AuthAdmin; token: string }>('/api/auth/login', {
           method: 'POST',
-          body: JSON.stringify({
-            ...(isAdminLogin
-              ? { email: username.trim().toLowerCase() }
-              : { username: username.trim(), portal: 'cashier' }),
-            password,
-            device_token: getDeviceToken(),
-            device_name: `${navigator.platform || 'Unknown platform'} · ${/Edg/i.test(navigator.userAgent) ? 'Edge' : /Chrome/i.test(navigator.userAgent) ? 'Chrome' : /Firefox/i.test(navigator.userAgent) ? 'Firefox' : /Safari/i.test(navigator.userAgent) ? 'Safari' : 'Browser'}`,
-          }),
-        },
-      );
+          body: JSON.stringify({ ...payload, portal: 'cashier' }),
+        });
+      }
       setAuthToken(res.token);
       onAuthenticated(res.admin);
     } catch (err) {
@@ -90,27 +104,10 @@ export default function AuthScreen({ businessName, onAuthenticated }: AuthScreen
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => { setLoginRole('admin'); setUsername(''); setError(''); }}
-            className={`py-2.5 text-sm font-semibold rounded-lg border transition-colors cursor-pointer ${loginRole === 'admin' ? 'bg-teal-700 border-teal-700 text-white' : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50'}`}
-          >
-            Administrator
-          </button>
-          <button
-            type="button"
-            onClick={() => { setLoginRole('cashier'); setUsername(''); setError(''); }}
-            className={`py-2.5 text-sm font-semibold rounded-lg border transition-colors cursor-pointer ${loginRole === 'cashier' ? 'bg-teal-700 border-teal-700 text-white' : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50'}`}
-          >
-            Cashier
-          </button>
-        </div>
-
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">
-              {loginRole === 'admin' ? 'Administrator Email' : 'Cashier Email or Username'}
+              Email or Username
             </label>
             <input
               type="text"
@@ -118,7 +115,7 @@ export default function AuthScreen({ businessName, onAuthenticated }: AuthScreen
               autoComplete="username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder={loginRole === 'admin' ? 'admin@example.com' : 'cashier email or username'}
+              placeholder="Enter your email or username"
               className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600"
             />
           </div>
