@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Edit2, GlassWater, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { Edit2, GlassWater, Plus, Power, SlidersHorizontal } from 'lucide-react';
 import { apiFetch, formatDateTime, formatMoney } from '../lib/api.ts';
 import type {
   BusinessDivision,
@@ -167,19 +167,26 @@ export default function InventoryView({ settings }: InventoryViewProps) {
     }
   }
 
-  async function deleteProduct(p: Product) {
+  async function toggleProductStatus(p: Product) {
     setError('');
     setSuccess('');
+    const nextActive = !p.active;
+    const action = nextActive ? 'reactivate' : 'deactivate';
     const confirmed = window.confirm(
-      `Permanently delete "${p.name}" (SKU: ${p.sku})? This cannot be undone. Products linked to sales, purchases, refunds, waiter orders, or inventory history cannot be deleted.`,
+      nextActive
+        ? `Reactivate "${p.name}"? It will become available for sale in the POS again.`
+        : `Deactivate "${p.name}"? It will immediately be removed from the POS and cannot be sold or issued to waiters. Its stock and history will be preserved.`,
     );
     if (!confirmed) return;
     try {
-      await apiFetch(`/api/products/${p.id}`, { method: 'DELETE' });
-      setSuccess(`Deleted product "${p.name}".`);
+      await apiFetch(`/api/products/${p.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ active: nextActive }),
+      });
+      setSuccess(`${nextActive ? 'Reactivated' : 'Deactivated'} product "${p.name}".`);
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete product.');
+      setError(err instanceof Error ? err.message : `Failed to ${action} product.`);
     }
   }
 
@@ -458,11 +465,11 @@ export default function InventoryView({ settings }: InventoryViewProps) {
                             </button>
                             <button
                               type="button"
-                              onClick={() => deleteProduct(p)}
-                              className="inline-flex items-center gap-1 text-xs font-medium text-red-700 hover:underline cursor-pointer"
+                              onClick={() => toggleProductStatus(p)}
+                              className={`inline-flex items-center gap-1 text-xs font-medium hover:underline cursor-pointer ${p.active ? 'text-amber-700' : 'text-emerald-700'}`}
                             >
-                              <Trash2 className="w-3 h-3" />
-                              Delete
+                              <Power className="w-3 h-3" />
+                              {p.active ? 'Deactivate' : 'Activate'}
                             </button>
                           </td>
                         </tr>
