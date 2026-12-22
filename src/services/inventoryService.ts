@@ -316,6 +316,33 @@ export async function updateProductService(
   });
 }
 
+export async function deleteProductService(
+  productId: number,
+  admin: Administrator,
+  ip: string,
+): Promise<void> {
+  if (!Number.isInteger(productId) || productId <= 0) {
+    throw new Error('Invalid product ID.');
+  }
+
+  await getStore().withTransaction(async (tx) => {
+    const existing = await tx.getProductById(productId, true);
+    if (!existing) throw new Error('Product not found.');
+
+    await tx.deleteProduct(productId);
+    await tx.insertAuditLog({
+      administrator_id: admin.id,
+      actor_name: admin.full_name,
+      division_id: existing.division_id,
+      action: 'PRODUCT_DELETED',
+      entity_type: 'product',
+      entity_id: productId,
+      details: { name: existing.name, sku: existing.sku },
+      ip_address: ip,
+    });
+  });
+}
+
 export async function adjustProductStockService(
   input: {
     product_id: number;
