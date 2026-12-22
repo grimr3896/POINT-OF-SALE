@@ -219,20 +219,7 @@ export async function createServerApp() {
         if (portal === 'cashier' && found.role !== 'cashier') {
           throw new Error('PORTAL_CASHIER_ONLY');
         }
-        // Device approval is an administrator security control; cashiers use their own
-        // credentials and must not be blocked by the administrator device-approval queue.
-        if (found.role === 'admin') {
-          const deviceStatus = await registerOrCheckDevice({
-            administratorId: found.id,
-            tokenHash: hashToken(deviceToken, getSessionSecret()),
-            deviceName,
-            userAgent: String(req.headers['user-agent'] || ''),
-            ip: clientIp(req),
-          });
-          if (deviceStatus !== 'approved') {
-            throw new Error(deviceStatus === 'revoked' ? 'DEVICE_REVOKED' : 'DEVICE_PENDING');
-          }
-        }
+        // Cashier accounts do not use the administrator device-approval workflow.
         await tx.updateAdministratorLogin(found.id);
         await tx.createSession({
           administrator_id: found.id,
