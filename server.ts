@@ -194,7 +194,14 @@ export async function createServerApp() {
       const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
 
       const admin = await getStore().withTransaction(async (tx) => {
-        const found = await tx.getAdministratorByUsername(username);
+        let found = await tx.getAdministratorByUsername(username);
+        // Cashiers may sign in with either their assigned username or registered email.
+        if (!found && username.includes('@')) {
+          const matchingCashier = (await tx.listUsers()).find(
+            (user) => user.role === 'cashier' && user.email.toLowerCase() === username.toLowerCase(),
+          );
+          if (matchingCashier) found = matchingCashier;
+        }
         if (!found || !found.active) {
           throw new Error('INVALID_CREDENTIALS');
         }
