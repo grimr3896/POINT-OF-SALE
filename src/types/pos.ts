@@ -89,6 +89,8 @@ export interface Product {
   updated_at: string;
   // Computed fields returned to UI
   available_bottles?: number;
+  available_full_bottles?: number;
+  remaining_open_bottle_ml?: number;
   available_shots?: number;
   cost_per_base_unit?: number;
   units?: ProductUnit[];
