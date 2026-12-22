@@ -157,6 +157,7 @@ export interface DbTransaction {
     input: Partial<Omit<Product, 'id' | 'created_at' | 'updated_at'>>,
   ): Promise<Product>;
   updateProductStock(id: number, newStockQuantity: number): Promise<void>;
+  deleteProduct(id: number): Promise<void>;
   upsertProductUnits(
     productId: number,
     units: Array<{
