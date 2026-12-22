@@ -194,14 +194,8 @@ export async function createServerApp() {
       const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
 
       const admin = await getStore().withTransaction(async (tx) => {
-        let found = await tx.getAdministratorByUsername(username);
-        // Cashiers may sign in with either their assigned username or registered email.
-        if (!found && username.includes('@')) {
-          const matchingCashier = (await tx.listUsers()).find(
-            (user) => user.role === 'cashier' && user.email.toLowerCase() === username.toLowerCase(),
-          );
-          if (matchingCashier) found = matchingCashier;
-        }
+        // getAdministratorByUsername matches both username and email.
+        const found = await tx.getAdministratorByUsername(username);
         if (!found || !found.active) {
           throw new Error('INVALID_CREDENTIALS');
         }
@@ -225,15 +219,19 @@ export async function createServerApp() {
         if (portal === 'cashier' && found.role !== 'cashier') {
           throw new Error('PORTAL_CASHIER_ONLY');
         }
-        const deviceStatus = await registerOrCheckDevice({
-          administratorId: found.id,
-          tokenHash: hashToken(deviceToken, getSessionSecret()),
-          deviceName,
-          userAgent: String(req.headers['user-agent'] || ''),
-          ip: clientIp(req),
-        });
-        if (deviceStatus !== 'approved') {
-          throw new Error(deviceStatus === 'revoked' ? 'DEVICE_REVOKED' : 'DEVICE_PENDING');
+        // Device approval is an administrator security control; cashiers use their own
+        // credentials and must not be blocked by the administrator device-approval queue.
+        if (found.role === 'admin') {
+          const deviceStatus = await registerOrCheckDevice({
+            administratorId: found.id,
+            tokenHash: hashToken(deviceToken, getSessionSecret()),
+            deviceName,
+            userAgent: String(req.headers['user-agent'] || ''),
+            ip: clientIp(req),
+          });
+          if (deviceStatus !== 'approved') {
+            throw new Error(deviceStatus === 'revoked' ? 'DEVICE_REVOKED' : 'DEVICE_PENDING');
+          }
         }
         await tx.updateAdministratorLogin(found.id);
         await tx.createSession({
@@ -279,7 +277,8 @@ export async function createServerApp() {
         });
         return;
       }
-      res.status(500).json({ error: 'Sign in failed.' });
+      console.error('POS login error:', err);
+      res.status(500).json({ error: 'Sign in failed. Please contact an administrator if the problem continues.' });
     }
   });
 
