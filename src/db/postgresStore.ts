@@ -519,6 +519,32 @@ class PgTx implements DbTransaction {
     return (await this.getProductById(id))!;
   }
 
+  async deleteProduct(id: number): Promise<void> {
+    const product = await this.getProductById(id, true);
+    if (!product) throw new Error('Product not found.');
+
+    const history = await this.client.query(
+      `SELECT
+        EXISTS (SELECT 1 FROM sale_items WHERE product_id = $1) AS has_sales,
+        EXISTS (SELECT 1 FROM purchase_items WHERE product_id = $1) AS has_purchases,
+        EXISTS (SELECT 1 FROM refund_items WHERE product_id = $1) AS has_refunds,
+        EXISTS (SELECT 1 FROM waiter_order_items WHERE product_id = $1) AS has_waiter_orders,
+        EXISTS (SELECT 1 FROM inventory_movements WHERE product_id = $1) AS has_inventory_history`,
+      [id],
+    );
+    const refs = history.rows[0];
+    if (Object.values(refs).some(Boolean)) {
+      throw new Error(
+        'This product has transaction or inventory history and cannot be permanently deleted. Its historical records must be preserved.',
+      );
+    }
+
+    // product_units are configuration rows and are safely removed by the
+    // products.product_units foreign key ON DELETE CASCADE constraint.
+    const deleted = await this.client.query('DELETE FROM products WHERE id = $1', [id]);
+    if (!deleted.rowCount) throw new Error('Product not found.');
+  }
+
   async updateProductStock(id: number, newStockQuantity: number): Promise<void> {
     if (newStockQuantity < 0) {
       throw new Error('Stock cannot become negative.');
