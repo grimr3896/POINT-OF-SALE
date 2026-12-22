@@ -422,7 +422,7 @@ export default function InventoryView({ settings }: InventoryViewProps) {
                           <td className="py-3 px-4 text-right font-mono tabular-nums text-xs">
                             <div className={low ? 'text-red-700 font-semibold' : 'text-slate-900'}>
                               {p.is_bottle
-                                ? `${p.available_full_bottles ?? Math.floor(p.available_bottles ?? 0)} full bottles`
+                                ? `${Number(p.available_bottles ?? (p.stock_quantity / Math.max(p.bottle_volume_ml, 1))).toFixed(2).replace(/\\.?0+$/, '')} bottles equivalent`
                                 : `${p.stock_quantity} ${p.unit_name}`}
                             </div>
                             {p.is_bottle && (
