@@ -167,7 +167,7 @@ export default function WaitersView({ settings }: WaitersViewProps) {
       setCUsername('');
       setCPassword('');
       setSuccess(
-        `Cashier account created for ${res.cashier.full_name} (${res.cashier.email}). They can now sign in using their email and password.`,
+        `Cashier account created. Login username: ${res.cashier.username} · Email: ${res.cashier.email}. They can sign in using either the username or email with the password you set.`,
       );
       await loadAll();
     } catch (err) {
@@ -275,8 +275,7 @@ export default function WaitersView({ settings }: WaitersViewProps) {
             >
               <h4 className="text-sm font-semibold text-slate-900">Create New Cashier Account</h4>
               <p className="text-xs text-slate-500">
-                Cashiers sign in with their email and password to sell drinks, issue drinks to
-                waiters, and collect payments.
+                Cashiers can sign in using their assigned username or email address and the password you set.
               </p>
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">Full Name *</label>
