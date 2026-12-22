@@ -336,6 +336,8 @@ export function computeProductFields(product: Product): Product {
     stock_quantity: stockQty,
     min_stock_level: Number(product.min_stock_level),
     available_bottles: availableBottles,
+    available_full_bottles: isBottle && bottleVol > 0 ? Math.floor(stockQty / bottleVol) : availableBottles,
+    remaining_open_bottle_ml: isBottle && bottleVol > 0 ? Math.round((stockQty % bottleVol) * 100) / 100 : 0,
     available_shots: availableShots,
     cost_per_base_unit: costPerBaseUnit,
   };
