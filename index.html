@@ -21,9 +21,42 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
+    <script>
+      (function () {
+        function showStartupError(message) {
+          var root = document.getElementById('root');
+          if (!root) return;
+          var panel = document.getElementById('startup-error');
+          if (!panel) {
+            panel = document.createElement('section');
+            panel.id = 'startup-error';
+            panel.style.cssText = 'min-height:100vh;box-sizing:border-box;padding:32px 20px;display:flex;flex-direction:column;justify-content:center;align-items:center;background:#f8fafc;color:#0f172a;font:14px/1.5 Arial,sans-serif;text-align:center';
+            panel.innerHTML = '<div style="max-width:520px;width:100%;background:white;border:1px solid #fecaca;border-radius:14px;padding:24px;box-sizing:border-box;text-align:left"><h1 style="font-size:20px;margin:0 0 12px">GALAXY INN POS could not start</h1><p style="margin:0 0 12px">The browser reported a startup error. Please send this message to support:</p><pre id="startup-error-message" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#fff1f2;padding:12px;border-radius:8px;color:#9f1239"></pre><button onclick="location.reload()" style="margin-top:12px;padding:10px 16px;background:#0f766e;color:white;border:0;border-radius:8px">Reload system</button></div>';
+          }
+          var target = document.getElementById('startup-error-message');
+          if (target) target.textContent = String(message || 'Unknown browser startup error');
+          if (!panel.parentNode) document.body.appendChild(panel);
+        }
+        window.addEventListener('error', function (event) {
+          showStartupError(event.message || (event.target && event.target.src) || 'A script or resource failed to load');
+        }, true);
+        window.addEventListener('unhandledrejection', function (event) {
+          var reason = event.reason;
+          showStartupError(reason && (reason.stack || reason.message) || reason || 'Unhandled promise rejection');
+        });
+      })();
+    </script>
   </head>
   <body class="bg-slate-50 text-slate-900 antialiased">
-    <div id="root"></div>
+    <div id="root">
+      <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:#f8fafc;color:#475569;font:14px Arial,sans-serif">
+        <div style="text-align:center">
+          <div style="font-size:18px;font-weight:700;color:#0f172a;margin-bottom:8px">GALAXY INN POS</div>
+          <div>Starting system…</div>
+          <noscript style="display:block;margin-top:16px;color:#b91c1c">JavaScript must be enabled to use this system.</noscript>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
